@@ -30,6 +30,17 @@ Matriks penuh 1/10/50 VU dengan tiga repetisi masih parsial. Angka pada tabel be
 
 Runner mengambil sampel proses aplikasi tiap detik selama pemanggilan k6 untuk pengukuran, termasuk overhead singkat startup dan shutdown container k6. CPU 100% setara satu inti logis. Laporan mengelompokkan angka menurut skenario, VU, dan aplikasi. Metrik idle serta CPU dan memori SQL Server belum dikumpulkan otomatis.
 
+## Kelebihan dan kekurangan
+
+| Stack | Kelebihan di proyek ini | Kekurangan di proyek ini |
+| --- | --- | --- |
+| **Laravel Go** | Pada smoke test 10 VU, beban campuran 80% baca dan 20% tulis mencatat p95 terendah dan throughput tertinggi. Integrasi `go-mssqldb` memakai `database/sql`, yang sudah menyediakan pooling dan API query standar Go. | p95 lebih tinggi di enam skenario individual pada 10 VU. Selisih terbesar terlihat pada tambah produk (**19,77 ms** di Go dan **7,63 ms** di Rust). |
+| **Laravel Rust** | Pada smoke test 10 VU, p95 lebih rendah di enam skenario individual, termasuk daftar produk (**4,20 ms** di Rust dan **6,37 ms** di Go). | Pada beban campuran yang sama, p95 lebih tinggi dan throughput lebih rendah. Integrasi `Tiberius` memakai pool `bb8` dengan kode tambahan untuk mengelola siklus koneksi dan menandai koneksi yang rusak. |
+
+Kedua implementasi menjalankan T-SQL lewat driver langsung. Tim perlu memelihara query, pemetaan tipe SQL Server, dan penerjemahan error database di masing-masing aplikasi. Kontrak API dan skrip k6 yang sama membantu mendeteksi perbedaan perilaku saat salah satu implementasi berubah.
+
+Jika beban produksi menyerupai skenario campuran, Go menjadi kandidat awal dari data ini. Jika beban didominasi endpoint individual seperti daftar dan tambah produk, Rust layak diuji lebih lanjut. Keputusan akhir memerlukan pengulangan pada beban yang representatif serta hasil CPU dan RAM yang terukur.
+
 ## Arsitektur
 
 ```mermaid

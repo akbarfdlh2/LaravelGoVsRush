@@ -1,0 +1,3 @@
+BACKUP DATABASE $(DB)
+TO DISK = N'/var/opt/mssql/backup/$(DB).bak'
+WITH INIT, FORMAT, COMPRESSION, STATS = 25;

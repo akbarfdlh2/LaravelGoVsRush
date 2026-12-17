@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { GoArtwork } from '../welcome/artwork';
 
 interface Props {
@@ -53,6 +54,14 @@ export default function Welcome({ laravelVersion }: Props) {
                             </ul>
 
                             <ul className="flex gap-3 text-sm leading-normal">
+                                <li>
+                                    <Link
+                                        href="/products"
+                                        className="inline-block rounded-sm border border-[#e3e3e0] px-5 py-1.5 text-sm leading-normal text-[#1b1b18] hover:border-[#1b1b18] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#EDEDEC]"
+                                    >
+                                        Products
+                                    </Link>
+                                </li>
                                 <li>
                                     <a
                                         href="https://cloud.laravel.com"

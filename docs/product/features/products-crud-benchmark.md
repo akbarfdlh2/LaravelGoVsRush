@@ -7,7 +7,7 @@
 
 ## Tujuan dan cakupan
 
-Pengembang dapat mencoba CRUD Products di `laravel-go` dan `laravel-rust`, lalu mengulang benchmark API pada 1.000.000 produk per aplikasi. Hasil menjawab aplikasi mana yang merespons lebih cepat pada beban yang sama dan berapa banyak request berhasil yang dilayani per detik. Baseline performa akan berasal dari pengukuran pertama yang valid.
+Pengembang dapat mencoba CRUD Products di `laravel-go` dan `laravel-rust`, lalu mengulang benchmark API pada 1.000.000 produk per aplikasi. Hasil membandingkan latensi, request berhasil per detik, dan pemakaian CPU serta RAM pada beban yang sama. Baseline performa akan berasal dari pengukuran pertama yang valid.
 
 Cakupan mencakup API, halaman CRUD, SQL Server Docker, skrip seed dan restore, serta pengujian fungsional dan performa lokal. Di luar cakupan ada deployment publik, data pelanggan, integrasi produksi, dan perubahan pada fitur starter di luar Products.
 
@@ -45,6 +45,7 @@ UI memakai komponen React/Inertia yang tersedia. Verifikasi alur utama di deskto
 1. **PERF-01** — Gunakan satu skrip k6 dengan fixture, payload, pemeriksaan isi respons, dan distribusi ID yang sama. Uji detail acak, list, list terfilter, create, update, delete, dan kombinasi 80% baca dengan 20% tulis. Tetapkan 1, 10, dan 50 virtual users sebagai titik awal. Sediakan SKU dan ID target terpisah per pekerja untuk skenario yang seharusnya berhasil.
 2. **PERF-02** — Jalankan satu build release pada satu waktu di mesin yang sama. Catat versi toolchain, driver, image SQL Server, CPU/RAM, batas container, pool, dan timeout. Gunakan warm-up serta durasi yang sama, ulangi minimal tiga kali, dan selang-seling urutan Go/Rust. Pulihkan baseline sebelum skenario yang menulis. Pastikan load generator masih memiliki kapasitas selama pengukuran.
 3. **PERF-03** — Sajikan p50/p95/p99, request berhasil per detik, error rate, dan variasi antarrun untuk setiap skenario. Pakai p95 pada skenario dan beban yang sama sebagai ukuran utama. Baca throughput bersama error rate, dan beri hasil **belum konklusif** jika selisih berada dalam variasi run atau data pengukuran belum valid. Simpan konfigurasi dan hasil mentah yang bisa ditelusuri ke commit aplikasi.
+4. **PERF-04** — Ambil sampel CPU dan RSS proses aplikasi setiap satu detik selama fase idle setelah startup dan selama fase pengukuran tiap skenario. Gunakan durasi idle yang sama, keluarkan warm-up dan setup dari jendela ukur, serta catat versi dan pengaturan alat ukur. Laporkan CPU rata-rata dan puncak sampel sebagai persen dari satu inti logis, RSS rata-rata dan puncak sampel dalam MiB, serta detik CPU aplikasi per 1.000 request berhasil. Simpan angka mentah per run dan tampilkan median antarrun untuk setiap metrik ringkasan. Catat CPU dan memori container SQL Server pada jendela yang sama secara terpisah. Laporkan data yang hilang sebagai belum terverifikasi.
 
 ## Tahapan, verifikasi, dan bukti
 
@@ -54,7 +55,7 @@ UI memakai komponen React/Inertia yang tersedia. Verifikasi alur utama di deskto
 | Database dan spike | Bukti `DB-01`–`DB-03`, hasil koneksi nyata kedua aplikasi, serta uji parameter, transaksi, dan akses akun CRUD. |
 | Implementasi | Kontrak `CRUD-01`–`CRUD-05` lulus suite integrasi yang sama di kedua aplikasi. Sertakan input salah, duplikasi SKU, ID hilang, pagination, dan kegagalan database. `UI-01` lulus uji browser serta pemeriksaan aksesibilitas manual. |
 | Review perubahan | Build dan tes per aplikasi, `go test ./...`, `go vet ./...`, `cargo test`, `cargo clippy --all-targets`, pemeriksaan format, serta typecheck, lint, dan build frontend. CI mencatat hasil build, lint, tes, pemeriksaan secret, dependency, dan analisis statis terhadap commit saat perubahan diajukan. Review dilakukan oleh reviewer selain pembuat perubahan. |
-| Eksekusi dan laporan | `PERF-01`–`PERF-03` dapat dijalankan ulang dari runbook. Hasil mencantumkan apa yang dijalankan, apa yang belum terverifikasi, dan bukti yang dapat diperiksa reviewer. |
+| Eksekusi dan laporan | `PERF-01`–`PERF-04` dapat dijalankan ulang dari runbook. Hasil mencantumkan apa yang dijalankan, apa yang belum terverifikasi, dan bukti yang dapat diperiksa reviewer. |
 
 Rencana lokasi berkas implementasi mencakup `infra/` untuk Compose, `database/` untuk migrasi dan seed bersama, `tests/benchmark/` untuk k6, dan `docs/operations/runbooks/` untuk langkah start, seed, restore, serta benchmark. Kode dan tes aplikasi mengikuti struktur yang sudah ada. Saat implementasi dimulai, dokumentasi root mencatat cara menjalankan, pemeriksaan, owner, serta rujukan handbook yang dipin. [Struktur repository](https://github.com/akbarfdlh2/engineering-handbook/blob/3f735942fa8851138e4aa2eada5aa61472d05753/01-engineering/repository-structure.md)
 

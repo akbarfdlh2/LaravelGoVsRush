@@ -44,7 +44,11 @@ verify() {
 
 backup() {
   docker exec -u 0 "$CONTAINER" bash -c 'mkdir -p /var/opt/mssql/backup && chown mssql /var/opt/mssql/backup'
-  for db in "${@:-${DATABASES[@]}}"; do
+  local targets=("${DATABASES[@]}")
+  if [ "$#" -gt 0 ]; then
+    targets=("$@")
+  fi
+  for db in "${targets[@]}"; do
     sql -v DB="$db" -i /bench/sql/05_backup.sql
   done
 }

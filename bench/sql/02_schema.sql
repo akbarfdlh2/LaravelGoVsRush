@@ -4,9 +4,9 @@ DROP TABLE IF EXISTS dbo.products;
 
 CREATE TABLE dbo.products (
     id          BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT pk_products PRIMARY KEY CLUSTERED,
-    sku         VARCHAR(32)    NOT NULL,
+    sku         NVARCHAR(32)   NOT NULL,
     name        NVARCHAR(120)  NOT NULL,
-    category    VARCHAR(32)    NOT NULL,
+    category    NVARCHAR(32)   NOT NULL,
     price       DECIMAL(12,2)  NOT NULL,
     stock       INT            NOT NULL,
     created_at  DATETIME2(3)   NOT NULL,

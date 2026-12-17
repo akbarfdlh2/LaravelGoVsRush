@@ -12,6 +12,7 @@ VUS_LIST="${VUS_LIST:-1 10 50}"
 SCENARIOS="${SCENARIOS:-detail list list_category create update delete mixed}"
 MSSQL_POOL_MAX="${MSSQL_POOL_MAX:-20}"
 RESULTS_DIR="${RESULTS_DIR:-$BENCH_DIR/results/$(date +%Y%m%d-%H%M%S)}"
+CLOCK_TICKS="$(getconf CLK_TCK)"
 
 GO_BIN="$ROOT_DIR/laravel-go/bin/app"
 RUST_BIN="$ROOT_DIR/laravel-rust/target/release/laravel-rust-skeleton"
@@ -111,19 +112,28 @@ is_write_scenario() {
 
 run_k6() {
   local scenario="$1" phase="$2" vu="$3" rep="$4" app="$5" duration="$6" out_name="$7"
-  local rel_dir_host="$RESULTS_DIR"
-  docker run --rm --user "$(id -u):$(id -g)" --network host --cpuset-cpus 6-7 \
-    -v "$BENCH_DIR/k6:/scripts:ro" \
-    -v "$rel_dir_host:/results" \
-    -e BASE_URL="http://127.0.0.1:$APP_PORT" \
-    -e SCENARIO="$scenario" \
-    -e PHASE="$phase" \
-    -e VUS="$vu" \
-    -e DURATION="$duration" \
-    -e RUN_ID="$rep" \
-    -e APP_NAME="$app" \
-    -e SUMMARY_OUT="${out_name:+/results/$out_name}" \
-    grafana/k6:latest run --quiet /scripts/products.js
+  local -a command=(docker run --rm --user "$(id -u):$(id -g)" --network host --cpuset-cpus 6-7
+    -v "$BENCH_DIR/k6:/scripts:ro"
+    -v "$RESULTS_DIR:/results"
+    -e BASE_URL="http://127.0.0.1:$APP_PORT"
+    -e SCENARIO="$scenario"
+    -e PHASE="$phase"
+    -e VUS="$vu"
+    -e DURATION="$duration"
+    -e RUN_ID="$rep"
+    -e APP_NAME="$app"
+    -e SUMMARY_OUT="${out_name:+/results/$out_name}"
+    grafana/k6:latest run --quiet /scripts/products.js)
+
+  if [ "$phase" = measure ]; then
+    local summary_path="$RESULTS_DIR/$out_name"
+    if ! node "$BENCH_DIR/scripts/measure-process.mjs" "$APP_PID" "$summary_path" "$CLOCK_TICKS" "${command[@]}"; then
+      rm -f -- "$summary_path"
+      return 1
+    fi
+  else
+    "${command[@]}"
+  fi
 }
 
 write_meta() {

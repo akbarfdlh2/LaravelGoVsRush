@@ -1,41 +1,36 @@
 # Benchmark CRUD Laravel Go vs Laravel Rust
 
-Eksperimen lokal untuk membandingkan performa API Products pada **1.000.000 produk sintetis per aplikasi**. Kedua aplikasi memakai kontrak CRUD, skema, indeks, dan beban uji yang sama. Seluruh data awal dibuat langsung di SQL Server.
-
-**Status saat ini:** spesifikasi sudah tersedia. CRUD Products, setup SQL Server Docker, seed, dan benchmark masih dalam tahap perencanaan.
+Eksperimen lokal untuk membandingkan API Products pada **1.000.000 produk sintetis per aplikasi**. Laravel Go dan Laravel Rust menyediakan UI di `/products` dan API di `/api/products`. Kedua aplikasi memakai skema SQL Server dan skenario k6 yang sama.
 
 ## Hasil Go vs Rust
 
-**Belum diukur.** Ringkasan ini akan menampilkan hasil pada **50 virtual users (VU)**. Laporan lengkap akan memuat hasil pada 1, 10, dan 50 VU, termasuk latensi, throughput berhasil, error rate, CPU, RAM, dan variasi antarpengulangan.
+**Smoke test, 10 virtual users (VU).** Rust mencatat p95 lebih rendah pada enam dari tujuh skenario. Go unggul pada beban campuran dengan p95 **3,83 ms** dan **5.348,1 request berhasil/detik**, dibanding Rust dengan **11,35 ms** dan **3.226,2 request berhasil/detik**.
 
-| Skenario | Go p95 (ms) | Rust p95 (ms) | Go req/s berhasil | Rust req/s berhasil | Error Go / Rust | Kesimpulan |
-| --- | ---: | ---: | ---: | ---: | --- | --- |
-| Detail produk | — | — | — | — | — | Belum diuji |
-| Daftar produk | — | — | — | — | — | Belum diuji |
-| Daftar per kategori | — | — | — | — | — | Belum diuji |
-| Tambah produk | — | — | — | — | — | Belum diuji |
-| Edit produk | — | — | — | — | — | Belum diuji |
-| Hapus produk | — | — | — | — | — | Belum diuji |
-| Campuran 80% baca / 20% tulis | — | — | — | — | — | Belum diuji |
+| Skenario | Go p95 (ms) | Rust p95 (ms) | Go req/s berhasil | Rust req/s berhasil | p95 lebih rendah |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Detail produk | 3.36 | 2.82 | 6168.2 | 7066.4 | Rust |
+| Daftar produk | 6.37 | 4.20 | 2773.4 | 4226.2 | Rust |
+| Daftar per kategori | 9.10 | 6.15 | 1959.4 | 2839.2 | Rust |
+| Tambah produk | 19.77 | 7.63 | 846.3 | 2553.5 | Rust |
+| Edit produk | 24.77 | 22.78 | 692.6 | 710.8 | Rust |
+| Hapus produk | 19.72 | 19.53 | 840.4 | 888.5 | Rust |
+| Campuran 80% baca / 20% tulis | 3.83 | 11.35 | 5348.1 | 3226.2 | Go |
 
-**Cara membaca.** Bandingkan p95 pada skenario dan beban yang sama, lalu cek throughput berhasil dan error rate. Jika selisihnya masih dalam variasi antarpengulangan, hasilnya belum konklusif. Laporan mencatat commit aplikasi, konfigurasi uji, versi driver, dan spesifikasi mesin agar angka bisa ditelusuri dan diuji ulang.
+Smoke test mencakup 1 dan 10 VU, 2 detik warm-up, 3 detik pengukuran, dan satu repetisi per kombinasi. Semua 28 run mencatat nol request gagal. Mesin uji memakai Intel Core i7-1165G7, RAM 15,3 GiB, SQL Server 2022, dan pool 20 koneksi per aplikasi. Laporan lokal tersedia di `bench/results/smoke/report.md`. Waktu seed dari T-SQL tercatat **113,73 detik** untuk `bench_go` dan **132,25 detik** untuk `bench_rust`.
+
+Matriks penuh 1/10/50 VU dengan tiga repetisi masih parsial. Angka pada tabel berasal dari sebelum optimasi jalur pagination di checkout ini. Perlu pengukuran ulang untuk menilai dampaknya.
 
 ### Penggunaan CPU dan RAM
 
-| Skenario | CPU Go rata-rata / puncak | CPU Rust rata-rata / puncak | RAM Go rata-rata / puncak (MiB) | RAM Rust rata-rata / puncak (MiB) |
-| --- | ---: | ---: | ---: | ---: |
-| Idle setelah startup | — | — | — | — |
-| Detail produk | — | — | — | — |
-| Daftar produk | — | — | — | — |
-| Daftar per kategori | — | — | — | — |
-| Tambah produk | — | — | — | — |
-| Edit produk | — | — | — | — |
-| Hapus produk | — | — | — | — |
-| Campuran 80% baca / 20% tulis | — | — | — | — |
+| Metrik aplikasi | Go | Rust |
+| --- | --- | --- |
+| CPU rata-rata dan puncak (%) | Belum diukur | Belum diukur |
+| Detik CPU per 1.000 request berhasil | Belum diukur | Belum diukur |
+| RSS rata-rata dan puncak (MiB) | Belum diukur | Belum diukur |
 
-CPU diukur dalam persen, dengan **100% setara pemakaian penuh satu inti logis**. RAM diukur sebagai RSS proses aplikasi dalam MiB. Laporan juga mencatat **detik CPU per 1.000 request berhasil** untuk membandingkan efisiensi saat throughput berbeda, serta CPU dan memori container SQL Server untuk setiap run Go dan Rust.
+Runner mengambil sampel proses aplikasi tiap detik selama pemanggilan k6 untuk pengukuran, termasuk overhead singkat startup dan shutdown container k6. CPU 100% setara satu inti logis. Laporan mengelompokkan angka menurut skenario, VU, dan aplikasi. Metrik idle serta CPU dan memori SQL Server belum dikumpulkan otomatis.
 
-## Arsitektur yang direncanakan
+## Arsitektur
 
 ```mermaid
 flowchart LR
@@ -46,8 +41,8 @@ flowchart LR
     Seed[Skrip seed T-SQL]
 
     subgraph Docker[Docker · SQL Server 2022 Developer]
-        DBGo[(products_go)]
-        DBRust[(products_rust)]
+        DBGo[(bench_go)]
+        DBRust[(bench_rust)]
     end
 
     Browser --> Go
@@ -62,21 +57,49 @@ flowchart LR
 
 Saat benchmark, k6 menguji **satu aplikasi pada satu waktu**. Masing-masing punya database sendiri dalam instance SQL Server yang sama. Baseline data dipulihkan sebelum skenario tulis. Angka yang dihasilkan mencakup aplikasi, driver SQL Server, dan eksekusi query.
 
-## Alur menjalankan eksperimen
+## Menjalankan secara lokal
 
-1. Jalankan SQL Server lewat Docker Compose. Terapkan skema yang sama pada kedua database.
-2. Jalankan seed T-SQL, verifikasi setiap database berisi tepat 1.000.000 produk dengan isi identik, lalu buat dan uji pemulihan backup baseline.
-3. Jalankan build release Go dan Rust. Verifikasi kontrak API serta alur daftar, detail, tambah, edit, dan hapus melalui browser di kedua aplikasi.
-4. Jalankan skenario k6 pada 1, 10, dan 50 VU. Gunakan warm-up, durasi, dan konfigurasi koneksi yang sama. Ukur CPU dan RAM saat idle serta selama setiap skenario. Ulangi minimal tiga kali dengan urutan aplikasi bergantian.
-5. Simpan konfigurasi dan hasil mentah. Isi tabel perbandingan setelah hasil tiap skenario diperiksa.
+Butuh Linux dengan CPU logis 0–7 untuk pembagian CPU bawaan runner, Docker dengan Compose, Node.js 22 dan npm, Go 1.27, serta Rust 1.99 atau lebih baru. k6 berjalan lewat Docker.
 
-Perintah Docker, seed, restore, dan k6 akan ditambahkan ke runbook saat implementasi tersedia.
+1. Buat `bench/.env` dengan `MSSQL_SA_PASSWORD` untuk eksperimen lokal. Salin `.env.example` di masing-masing aplikasi jika `.env` belum ada, lalu sesuaikan password pada `MSSQL_URL` dan URL-encode karakter khusus dalam password. Go memakai `bench_go` dan Rust memakai `bench_rust`. Biarkan `DATABASE_URL` menunjuk ke SQLite untuk kebutuhan framework.
+2. Siapkan baseline pada database benchmark khusus. `all` membuat ulang tabel `products` pada kedua database, menjalankan seed dan verifikasi, lalu membuat backup. Jalankan `up` saja untuk menyalakan container yang datanya masih diperlukan.
+
+   ```bash
+   bash bench/scripts/db.sh all
+   ```
+
+3. Build aset dan aplikasi dari root repository.
+
+   ```bash
+   (cd laravel-go && npm ci && npm run build && go build -o bin/app .)
+   (cd laravel-rust && npm ci && npm run build && cargo build --release --locked)
+   ```
+
+4. Untuk membuka UI, jalankan aplikasi di terminal terpisah. Buka `http://127.0.0.1:8091/products` untuk Go dan `http://127.0.0.1:8092/products` untuk Rust. Tambahkan `APP_URL` yang sesuai agar URL aplikasi dan server konsisten.
+
+   Jika `APP_KEY` masih kosong, isi sekali dengan `(cd laravel-go && ./bin/app key:generate)` dan `(cd laravel-rust && ./target/release/laravel-rust-skeleton key:generate)`.
+
+   ```bash
+   (cd laravel-go && APP_URL=http://127.0.0.1:8091 SERVER_HOST=127.0.0.1 SERVER_PORT=8091 ./bin/app)
+   (cd laravel-rust && APP_URL=http://127.0.0.1:8092 SERVER_HOST=127.0.0.1 SERVER_PORT=8092 ./target/release/laravel-rust-skeleton)
+   ```
+
+5. Hentikan UI sebelum benchmark agar aplikasi lain tidak menambah beban. Jalankan konfigurasi default dengan 15 detik warm-up dan 30 detik ukur per run.
+
+   ```bash
+   run_dir="bench/results/full-$(date +%Y%m%d-%H%M%S)"
+   RESULTS_DIR="$run_dir" bash bench/scripts/run-bench.sh
+   node bench/scripts/summarize.mjs "$run_dir"
+   ```
+
+Runner menyimpan JSON dan log di direktori run. Laporan ditulis ke `report.md` di direktori yang sama. Gunakan direktori baru saat membandingkan build atau konfigurasi yang berbeda. Untuk pemeriksaan cepat, tambahkan `VUS_LIST="1 10" REPS=1 WARMUP_SECS=2 MEASURE_SECS=3` pada perintah runner.
 
 ## Dokumentasi
 
 | Dokumen | Isi |
 | --- | --- |
 | [Spesifikasi fitur dan benchmark](docs/product/features/products-crud-benchmark.md) | Kontrak CRUD, skema dan seed, kriteria penerimaan, protokol uji, dan referensi quality gates. |
+| [Runner benchmark](bench/scripts/run-bench.sh) | Restore baseline, menjalankan k6, dan merekam CPU/RAM per proses. |
 | [Laravel Go](laravel-go/README.md) | Dokumentasi starter aplikasi Go. |
 | [Laravel Rust](laravel-rust/README.md) | Dokumentasi starter aplikasi Rust. |
 

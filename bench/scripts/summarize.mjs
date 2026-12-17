@@ -8,14 +8,13 @@ if (!resultsDir) {
   process.exit(1);
 }
 
-const benchDir = path.resolve(resultsDir, '..', '..');
-const seedMdPath = path.join(benchDir, 'results', 'seed.md');
+const seedMdPath = path.join(import.meta.dirname, '..', 'results', 'seed.md');
 const metaPath = path.join(resultsDir, 'meta.json');
 const meta = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {};
 
 const files = fs
   .readdirSync(resultsDir)
-  .filter((f) => f.endsWith('.json') && f !== 'meta.json');
+  .filter((f) => /_vu\d+_rep\d+_(go|rust)\.json$/.test(f));
 
 const groups = new Map();
 for (const file of files) {
@@ -28,7 +27,7 @@ for (const file of files) {
 }
 
 function stats(values) {
-  const clean = values.filter((v) => typeof v === 'number' && !Number.isNaN(v)).sort((a, b) => a - b);
+  const clean = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (clean.length === 0) {
     return { med: null, min: null, max: null };
   }
@@ -67,6 +66,7 @@ const scenarios = (meta.scenarios || 'detail list list_category create update de
 const vusList = (meta.vus_list || '1 10 50').split(/\s+/).filter(Boolean).map(Number);
 
 const aggregated = new Map();
+const resourceMetrics = ['cpu_avg_pct', 'cpu_peak_pct', 'cpu_seconds_per_1000_success', 'rss_avg_mib', 'rss_peak_mib'];
 for (const [key, rows] of groups.entries()) {
   aggregated.set(key, {
     reps: rows.length,
@@ -75,11 +75,16 @@ for (const [key, rows] of groups.entries()) {
     p95: stats(rows.map((r) => r.p95_ms)),
     p99: stats(rows.map((r) => r.p99_ms)),
     errPct: stats(rows.map((r) => r.error_rate * 100)),
+    resources: resourceMetrics.map((metric) => stats(rows.map((r) => r.resources?.[metric]))),
   });
 }
 
 const lines = [];
 lines.push('# Laporan Benchmark CRUD Products: Laravel Go vs Laravel Rust (SQL Server)');
+lines.push('');
+const observed = [...aggregated.values()].reduce((total, group) => total + group.reps, 0);
+const expected = scenarios.length * vusList.length * 2 * (meta.reps ?? 1);
+lines.push(`Run tersimpan: ${observed}/${expected}.`);
 lines.push('');
 lines.push('## Spesifikasi Lingkungan');
 lines.push('');
@@ -139,7 +144,25 @@ for (const scenario of scenarios) {
   lines.push('');
 }
 
-lines.push('## Ringkasan Skala Beban (p95 & Throughput 1 -> 10 -> 50 VU)');
+lines.push('## Ringkasan Skala Beban (p95 dan Throughput)');
+lines.push('');
+
+lines.push('## CPU dan RAM Aplikasi');
+lines.push('');
+lines.push('Median dan rentang min–maks antarrun. CPU 100% setara satu inti logis. RAM memakai RSS. Tanda `-` berarti metrik belum direkam.');
+lines.push('');
+lines.push('| Skenario | VU | App | CPU rata-rata (%) | CPU puncak (%) | Detik CPU / 1.000 request berhasil | RSS rata-rata (MiB) | RSS puncak (MiB) |');
+lines.push('|---|---:|---|---:|---:|---:|---:|---:|');
+for (const scenario of scenarios) {
+  for (const vu of vusList) {
+    for (const app of ['go', 'rust']) {
+      const result = aggregated.get(`${scenario}|${vu}|${app}`);
+      if (result) {
+        lines.push(`| ${scenario} | ${vu} | ${app === 'go' ? 'Go' : 'Rust'} | ${result.resources.map((stat) => fmt(stat)).join(' | ')} |`);
+      }
+    }
+  }
+}
 lines.push('');
 lines.push('| Skenario | App | ' + vusList.map((v) => `${v} VU req/s`).join(' | ') + ' | ' + vusList.map((v) => `${v} VU p95 (ms)`).join(' | ') + ' |');
 lines.push('|---|---|' + vusList.map(() => '---:').join('|') + '|' + vusList.map(() => '---:').join('|') + '|');

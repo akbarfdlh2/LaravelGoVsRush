@@ -124,14 +124,14 @@ func ListProducts(ctx context.Context, db *sql.DB, afterID int64, limit int, cat
 	items := make([]Product, 0, limit)
 	var nextAfterID *int64
 	for rows.Next() {
-		p, err := scanProduct(rows)
-		if err != nil {
-			return nil, nil, err
-		}
 		if len(items) == limit {
 			lastID := items[len(items)-1].ID
 			nextAfterID = &lastID
 			break
+		}
+		p, err := scanProduct(rows)
+		if err != nil {
+			return nil, nil, err
 		}
 		items = append(items, p)
 	}

@@ -183,16 +183,17 @@ pub async fn list_products(
     };
 
     let rows = res.map_err(|e| finish_query_err(&mut conn, e))?;
-    let mut items = Vec::with_capacity(limit);
-    let mut next_after_id = None;
-    for row in &rows {
-        let product = row_to_product(row)?;
-        if items.len() == limit {
-            next_after_id = items.last().map(|p: &Product| p.id);
-            break;
-        }
-        items.push(product);
-    }
+    drop(conn);
+    let items = rows
+        .iter()
+        .take(limit)
+        .map(row_to_product)
+        .collect::<Result<Vec<_>, _>>()?;
+    let next_after_id = if rows.len() > limit {
+        items.last().map(|product| product.id)
+    } else {
+        None
+    };
 
     Ok((items, next_after_id))
 }

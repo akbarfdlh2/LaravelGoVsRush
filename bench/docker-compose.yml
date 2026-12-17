@@ -10,7 +10,7 @@ services:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in bench/.env}
       MSSQL_MEMORY_LIMIT_MB: "4096"
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     cpuset: "0-3"
     volumes:
       - mssql-data:/var/opt/mssql
